@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:file="http://www.mulesoft.org/schema/mule/file" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:db="http://www.mulesoft.org/schema/mule/db"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd">
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="4efd5238-cc8d-4527-81b1-bc613db576a1" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="DayanaBindu@18" />
+	</db:config>
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="b3c42239-21e4-418b-a272-fddfe174af0f" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<flow name="taskFlow" doc:id="23034358-8706-4a8b-87b2-4c7926569667" >
+		<http:listener doc:name="Listener" doc:id="dda1960c-d3f3-4678-99db-6eecc1074ea5" config-ref="HTTP_Listener_config" path="/insert"/>
+		<logger level="INFO" doc:name="Logger" doc:id="a50bad4c-233c-4224-982a-b8892c5ecc6c" message="#[payload]"/>
+		<scatter-gather doc:name="Scatter-Gather" doc:id="5f7be68b-d96a-4540-90ad-d93ab657fa8e" >
+			<route >
+				<foreach doc:name="For Each" doc:id="e8e42fa0-074f-42f0-bb28-49624a3c14e9" >
+					<logger level="INFO" doc:name="Logger" doc:id="91df20b5-c8e3-4818-9fc0-ff577c775eb5" message="=========INSERT===========" />
+					<ee:transform doc:name="Transform Message" doc:id="19a92276-0c6e-4583-82bc-978ba1afd135">
+					<ee:message>
+						<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+(payload map(item,index)->
+{
+    "id":item.id,
+    "name":item.name,
+    "marks":item.marks,
+    "grade":if(item.marks>30) "pass" else "Fail"
+})
+
+filter(item,index)->
+item.marks > 30]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+					<db:insert doc:name="Insert" doc:id="61e31e81-1d52-40bb-a440-c8a1a98c01ca" config-ref="Database_Config">
+					<db:sql><![CDATA[INSERT INTO dayanadb.studetails5 (id, name, marks)
+VALUES
+(:id, :name, :marks)]]></db:sql>
+					<db:input-parameters><![CDATA[#[payload]]]></db:input-parameters>
+				</db:insert>
+				</foreach>
+			</route>
+			<route >
+				<foreach doc:name="For Each" doc:id="b36aba42-e4cc-472b-be4d-2941205d1c2c" >
+					<logger level="INFO" doc:name="Logger" doc:id="7f7fcc10-c893-4b74-8bb4-6308cb123762" message="=====WRITE==========" />
+					<set-variable value="#[payload.id]" doc:name="Set Variable" doc:id="14a48fcb-49bf-46b1-b944-316b0b596137" variableName="variable"/>
+					<ee:transform doc:name="Transform Message" doc:id="4151cbe3-15b9-468a-ab3a-82f08f621398">
+						<ee:message>
+							<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+   id: payload.id,
+   name: payload.name,
+   marks: payload.marks,
+   grade:
+      if(payload.marks > 30)
+      "Pass"
+      else
+      "Fail"
+}
+
+if(payload.marks > 30)
+]]></ee:set-payload>
+						</ee:message>
+					</ee:transform>
+					<file:write doc:name="Write" doc:id="0221c528-63e5-4085-a821-0d51c78149ed" path='#["C:\Users\Dayana Bindu\OneDrive\Desktop\Mule Connectors\Output\\" ++ vars.variable ++ ".json"]' />
+				</foreach>
+			</route>
+		</scatter-gather>
+		<ee:transform doc:name="Transform Message" doc:id="82b1a761-cec7-4ca0-80fe-ad2033688eac" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload ]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Logger" doc:id="90d03994-9325-4020-8e1f-bd18bea57eb1" message="#[payload]"/>
+	</flow>
+</mule>
